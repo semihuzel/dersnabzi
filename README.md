@@ -160,6 +160,12 @@ CPU'da (2 çekirdek) eğitim yaklaşık 75 dakika sürer.
 - Uygulama kimseyi tanımlamaz, yüz kaydetmez, veri göndermez. Yine de kullanmadan önce dinleyicilerin bilgilendirilmesi ve onay alınması gerekir.
 - Skorlar bireyleri not vermek için değil, anlatımı iyileştirmek için kullanılmalıdır.
 
+## Ekip
+
+- Semih Uzel
+- Kerem Bayrak
+- Furkan Genç
+
 ## Lisans
 
 MIT
