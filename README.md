@@ -14,6 +14,7 @@ Bir öğretmen ya da sunumcu, anlatırken dinleyicinin anlayıp anlamadığını
 - **Online ders modu:** Zoom/Meet/Teams galeri görünümünü ekran paylaşımıyla verin. Panel ekrandaki bütün yüzleri ayrı ayrı bulur ve analiz eder (küçük yüzler için çok ölçekli tarama).
 - **Konu işaretleme:** "Konuyu başlat" ile anlattığınız başlığı girin. Zaman çizelgesi konu bantlarına ayrılır.
 - **Telefon tespiti:** kadrajda telefon görülürse en yakındaki kişiyle eşleştirilir. Kişi "telefonda" sayılmak için telefona bakıyor olmalıdır: başı aşağı eğik ya da telefona dönük olmalı, ya da telefonu yüz hizasına kaldırmış olmalı. Ekrana bakarken yanında duran telefon sayılmaz. Durum yarım saniye sürmeden etiket çıkmaz. Raporda konu başına telefon süresi görünür.
+- **Anonim kişi takibi:** her yüz kimliği tanınmadan, yalnızca ekrandaki konumuyla kareden kareye takip edilir ve "Öğrenci 1, Öğrenci 2…" gibi oturumluk bir numara alır. Raporda varsayılan olarak kapalı olan kişi bazlı tablo, sınıfın bir kısmının mı yoksa tamamının mı koptuğunu gösterir. Yüz özelliği ya da görüntü saklanmaz, oturum bitince numaralar sıfırlanır.
 - **Otomatik notlar:** kafa karışıklığının sıçradığı ya da ilginin düştüğü anlar, zaman çizelgesine kırmızı kalemle işaretlenir.
 - **Oturum raporu:** konu bazında ortalama ilgi, kafa karışıklığı ve zirve anları. En problemli konu vurgulanır. CSV/JSON olarak indirilebilir.
 - **Gizlilik:** tüm işlem tarayıcıda yapılır. Görüntü hiçbir sunucuya gönderilmez, kaydedilmez.
@@ -160,6 +161,7 @@ CPU'da (2 çekirdek) eğitim yaklaşık 75 dakika sürer.
 - FER2013 poz verilmiş ve internetten toplanmış yüzlerden oluşur. Gerçek sınıf ortamında ışık, açı ve kamera kalitesi doğruluğu düşürebilir.
 - Telefon tespiti hazır bir COCO nesne dedektörüyle yapılır, bu projede eğitilmemiştir. Bakış yönü göz bebeğinden değil baş yönünden tahmin edildiği için, başını eğip deftere yazan biri yanında telefon varsa yanlışlıkla "telefonda" sayılabilir.
 - Yüz ifadesi, iç duygu durumunun kesin bir göstergesi değildir. Kafa karışıklığı skoru yalnızca bir vekil göstergedir.
+- Kişi takibi konuma dayalıdır. İki kişi yer değiştirirse ya da biri kadrajdan çıkıp 4 saniyeden uzun süre sonra geri dönerse yeni numara alabilir.
 - Uygulama kimseyi tanımlamaz, yüz kaydetmez, veri göndermez. Yine de kullanmadan önce dinleyicilerin bilgilendirilmesi ve onay alınması gerekir.
 - Skorlar bireyleri not vermek için değil, anlatımı iyileştirmek için kullanılmalıdır.
 
