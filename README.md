@@ -15,6 +15,7 @@ Bir öğretmen ya da sunumcu, anlatırken dinleyicinin anlayıp anlamadığını
 - **Konu işaretleme:** "Konuyu başlat" ile anlattığınız başlığı girin. Zaman çizelgesi konu bantlarına ayrılır.
 - **Telefon tespiti:** kadrajda telefon görülürse en yakındaki kişiyle eşleştirilir. Kişi "telefonda" sayılmak için telefona bakıyor olmalıdır: başı aşağı eğik ya da telefona dönük olmalı, ya da telefonu yüz hizasına kaldırmış olmalı. Ekrana bakarken yanında duran telefon sayılmaz. Durum yarım saniye sürmeden etiket çıkmaz. Raporda konu başına telefon süresi görünür.
 - **Anonim kişi takibi:** her yüz kimliği tanınmadan, yalnızca ekrandaki konumuyla kareden kareye takip edilir ve "Öğrenci 1, Öğrenci 2…" gibi oturumluk bir numara alır. Raporda varsayılan olarak kapalı olan kişi bazlı tablo, sınıfın bir kısmının mı yoksa tamamının mı koptuğunu gösterir. Yüz özelliği ya da görüntü saklanmaz, oturum bitince numaralar sıfırlanır.
+- **Köşede kayan mini gösterge:** öğretmen slaytlarını tam ekran sunarken ilgi, kafa karışıklığı, son iki dakikanın grafiği ve anlık notlar her uygulamanın üstünde duran küçük bir pencerede görünmeye devam eder (Chrome/Edge Document Picture-in-Picture; diğer tarayıcılarda video resim içinde resim). Sekme arka plandayken analiz bir Web Worker zamanlayıcısıyla sürer.
 - **Otomatik notlar:** kafa karışıklığının sıçradığı ya da ilginin düştüğü anlar, zaman çizelgesine kırmızı kalemle işaretlenir.
 - **Oturum raporu:** konu bazında ortalama ilgi, kafa karışıklığı ve zirve anları. En problemli konu vurgulanır.
 - **İndirilebilir PDF rapor:** özet, ana göstergeler, dersin akış grafiği, önemli anlar, sınıfın duygu dağılımı, konu tablosu, kurallara dayalı öneriler ve (açıksa) anonim kişi tablosu tek bir A4 belgede. Ham veri CSV/JSON olarak da indirilebilir.
@@ -155,6 +156,7 @@ CPU'da (2 çekirdek) eğitim yaklaşık 75 dakika sürer.
     ├── style.css
     ├── app.js
     ├── report.js         # indirilebilir A4 oturum raporu ve öneri kuralları
+    ├── mini.js           # köşede kayan mini gösterge (Picture-in-Picture)
     └── model/
 ```
 
