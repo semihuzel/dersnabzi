@@ -452,7 +452,13 @@ function buildReport() {
   const lowest = st.reduce((m, s) => (s.interest < m.interest ? s : m), st[0]);
   const meanI = samples.reduce((x, s) => x + s.interest, 0) / samples.length;
   let text;
-  if (st.length > 1) {
+  const sawFaces = samples.some((s) => s.faces > 0);
+  if (!sawFaces) {
+    text = "Bu oturumda hiç yüz algılanmadı. Kameranın yüzleri net ve önden gördüğünden emin olun.";
+  } else if (worst.confusion < 15) {
+    text = `Belirgin bir kafa karışıklığı görülmedi. Ortalama ilgi ${Math.round(meanI)}` +
+      (st.length > 1 ? `, ilginin en düşük olduğu konu “${lowest.name}”.` : ".");
+  } else if (st.length > 1) {
     text = `En çok “${worst.name}” konusunda kafalar karıştı (ort. ${Math.round(worst.confusion)}). ` +
       (lowest.name !== worst.name ? `İlginin en düşük olduğu konu “${lowest.name}”. ` : "") +
       `Bir sonraki derste bu kısmı bir örnekle tekrar etmek iyi olabilir.`;
