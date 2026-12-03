@@ -13,6 +13,7 @@ Bir öğretmen ya da sunumcu, anlatırken dinleyicinin anlayıp anlamadığını
 - **Canlı ilgi ve kafa karışıklığı göstergeleri:** sınıfın tamamı için tek bakışta.
 - **Online ders modu:** Zoom/Meet/Teams galeri görünümünü ekran paylaşımıyla verin. Panel ekrandaki bütün yüzleri ayrı ayrı bulur ve analiz eder (küçük yüzler için çok ölçekli tarama).
 - **Konu işaretleme:** "Konuyu başlat" ile anlattığınız başlığı girin. Zaman çizelgesi konu bantlarına ayrılır.
+- **Telefon tespiti:** kadrajda telefon görülürse en yakındaki kişiyle eşleştirilir. O kişi "telefonda" sayılır, ilgisi düşürülür. Raporda konu başına telefon süresi görünür.
 - **Otomatik notlar:** kafa karışıklığının sıçradığı ya da ilginin düştüğü anlar, zaman çizelgesine kırmızı kalemle işaretlenir.
 - **Oturum raporu:** konu bazında ortalama ilgi, kafa karışıklığı ve zirve anları. En problemli konu vurgulanır. CSV/JSON olarak indirilebilir.
 - **Gizlilik:** tüm işlem tarayıcıda yapılır. Görüntü hiçbir sunucuya gönderilmez, kaydedilmez.
@@ -24,6 +25,7 @@ Kamera / ekran / video
         │
         ▼
 MediaPipe BlazeFace ─── yüz kutuları + 6 yüz noktası
+EfficientDet-Lite0 ─── telefon kutuları → en yakın kişiyle eşleştirme
         │                         │
         ▼                         ▼
 48×48 gri tonlu kırpım     Baş yönü (yaw / pitch)
@@ -92,7 +94,7 @@ Karşılaştırma için: FER2013 üzerinde insan doğruluğu yaklaşık %65 ± 5
 
 Model 7 temel duygu tahmin eder. Panel bunları iki eğitimsel göstergeye çevirir (`docs/app.js` → `scoreFace`):
 
-- **İlgi** = ekrana dönüklük × ifade katsayısı. Dönüklük, burun ucunun gözlerin orta noktasına göre yatay ve dikey kaymasından hesaplanır. İfade katsayısı mutlu/şaşkın ifadelerle artar, üzgün ifadeyle azalır. Yüz görünmüyorsa ilgi 0 kabul edilir.
+- **İlgi** = ekrana dönüklük × ifade katsayısı. Dönüklük, burun ucunun gözlerin orta noktasına göre yatay ve dikey kaymasından hesaplanır. İfade katsayısı mutlu/şaşkın ifadelerle artar, üzgün ifadeyle azalır. Yüz görünmüyorsa ilgi 0 kabul edilir. Elinde telefon görülen kişinin ilgisi %85 düşürülür.
 - **Kafa karışıklığı** = kaş çatma ve gerginlikle ilişkili sınıfların (kızgın, korku, şaşkın, üzgün, iğrenme) ağırlıklı toplamı, mutluluk kadar düşürülür.
 
 Bu eşlemeler sezgisel (heuristic) ağırlıklardır, eğitilmiş değildir. Bireysel bir değerlendirme aracı değil, sınıfın genel eğilimini gösteren bir geri bildirim aracı olarak tasarlanmıştır.
@@ -156,6 +158,7 @@ CPU'da (2 çekirdek) eğitim yaklaşık 75 dakika sürer.
 ## Sınırlamalar ve etik
 
 - FER2013 poz verilmiş ve internetten toplanmış yüzlerden oluşur. Gerçek sınıf ortamında ışık, açı ve kamera kalitesi doğruluğu düşürebilir.
+- Telefon tespiti hazır bir COCO nesne dedektörüyle yapılır, bu projede eğitilmemiştir. Masadaki telefon da "telefonda" sayılabilir; yakınlık eşleştirmesi bunu azaltır ama tamamen önlemez.
 - Yüz ifadesi, iç duygu durumunun kesin bir göstergesi değildir. Kafa karışıklığı skoru yalnızca bir vekil göstergedir.
 - Uygulama kimseyi tanımlamaz, yüz kaydetmez, veri göndermez. Yine de kullanmadan önce dinleyicilerin bilgilendirilmesi ve onay alınması gerekir.
 - Skorlar bireyleri not vermek için değil, anlatımı iyileştirmek için kullanılmalıdır.
