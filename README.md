@@ -16,7 +16,8 @@ Bir öğretmen ya da sunumcu, anlatırken dinleyicinin anlayıp anlamadığını
 - **Telefon tespiti:** kadrajda telefon görülürse en yakındaki kişiyle eşleştirilir. Kişi "telefonda" sayılmak için telefona bakıyor olmalıdır: başı aşağı eğik ya da telefona dönük olmalı, ya da telefonu yüz hizasına kaldırmış olmalı. Ekrana bakarken yanında duran telefon sayılmaz. Durum yarım saniye sürmeden etiket çıkmaz. Raporda konu başına telefon süresi görünür.
 - **Anonim kişi takibi:** her yüz kimliği tanınmadan, yalnızca ekrandaki konumuyla kareden kareye takip edilir ve "Öğrenci 1, Öğrenci 2…" gibi oturumluk bir numara alır. Raporda varsayılan olarak kapalı olan kişi bazlı tablo, sınıfın bir kısmının mı yoksa tamamının mı koptuğunu gösterir. Yüz özelliği ya da görüntü saklanmaz, oturum bitince numaralar sıfırlanır.
 - **Otomatik notlar:** kafa karışıklığının sıçradığı ya da ilginin düştüğü anlar, zaman çizelgesine kırmızı kalemle işaretlenir.
-- **Oturum raporu:** konu bazında ortalama ilgi, kafa karışıklığı ve zirve anları. En problemli konu vurgulanır. CSV/JSON olarak indirilebilir.
+- **Oturum raporu:** konu bazında ortalama ilgi, kafa karışıklığı ve zirve anları. En problemli konu vurgulanır.
+- **İndirilebilir rapor (PDF/HTML):** özet, ana göstergeler, dersin akış grafiği, önemli anlar, sınıfın duygu dağılımı, konu tablosu, kurallara dayalı öneriler ve (açıksa) anonim kişi tablosu tek bir A4 belgede. Ham veri CSV/JSON olarak da indirilebilir.
 - **Gizlilik:** tüm işlem tarayıcıda yapılır. Görüntü hiçbir sunucuya gönderilmez, kaydedilmez.
 
 ## Nasıl çalışır?
@@ -153,6 +154,7 @@ CPU'da (2 çekirdek) eğitim yaklaşık 75 dakika sürer.
     ├── index.html
     ├── style.css
     ├── app.js
+    ├── report.js         # indirilebilir A4 oturum raporu ve öneri kuralları
     └── model/
 ```
 
