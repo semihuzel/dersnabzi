@@ -55,7 +55,7 @@
         <div><dt>Görülen yüz</dt><dd id="faceCount">0</dd></div>
         <div><dt>Ekrana bakan</dt><dd id="lookingCount">0</dd></div>
         <div><dt>Süre</dt><dd id="elapsed">00:00</dd></div>
-        <div><dt>Hız</dt><dd id="fps">–</dd></div>
+        <div><dt>Telefonda</dt><dd id="phoneCount">0</dd></div>
       </dl>
       <div class="emotions" aria-label="Anlık duygu dağılımı">
         <h2>Sınıfın yüz ifadesi</h2>
@@ -90,7 +90,7 @@
     </div>
     <p id="reportSummary" class="summary"></p>
     <table>
-      <thead><tr><th>Konu</th><th>Süre</th><th>Ort. ilgi</th><th>Ort. kafa karışıklığı</th><th>En yüksek karışıklık</th></tr></thead>
+      <thead><tr><th>Konu</th><th>Süre</th><th>Ort. ilgi</th><th>Ort. kafa karışıklığı</th><th>En yüksek karışıklık</th><th>Telefon süresi</th></tr></thead>
       <tbody id="topicTable"></tbody>
     </table>
   </section>
@@ -102,13 +102,13 @@
         <div>
           <h3>Boru hattı</h3>
           <ol>
-            <li>MediaPipe yüz dedektörü her karedeki yüzleri ve 6 yüz noktasını bulur.</li>
+            <li>MediaPipe yüz dedektörü her karedeki yüzleri ve 6 yüz noktasını bulur. Ayrıca COCO üzerinde eğitilmiş bir nesne dedektörü (EfficientDet-Lite0) kadrajdaki telefonları bulur ve her telefonu en yakındaki kişiyle eşleştirir.</li>
             <li>Her yüz kırpılır, 48×48 gri tonlu görüntüye çevrilir.</li>
             <li>Kendi eğittiğimiz CNN (FER2013, 7 duygu) olasılıkları üretir. Model ONNX Runtime Web ile tarayıcıda çalışır.</li>
             <li>Duygu olasılıkları ve baş yönü ilgi ile kafa karışıklığı skorlarına dönüştürülür, sonra zamanda yumuşatılır.</li>
           </ol>
           <h3>Skorlar</h3>
-          <p><b>İlgi</b>: kişinin ekrana dönük olma derecesi × ifade katsayısı (mutlu/şaşkın yükseltir, üzgün düşürür). Yüz yoksa 0.</p>
+          <p><b>İlgi</b>: kişinin ekrana dönük olma derecesi × ifade katsayısı (mutlu/şaşkın yükseltir, üzgün düşürür). Yüz yoksa 0. Elinde telefon görülen kişinin ilgisi %85 düşürülür.</p>
           <p><b>Kafa karışıklığı</b>: kaş çatma ve gerginlikle ilişkili sınıfların (kızgın, korku, şaşkın, üzgün, iğrenme) ağırlıklı toplamı, mutluluk kadar azaltılır.</p>
           <p class="note">Bunlar bireyleri yargılamak için değil, dersin hangi anında sınıfın koptuğunu görmek için tasarlanmış toplu göstergelerdir.</p>
         </div>

@@ -1,5 +1,5 @@
 // DersNabzı — tarayıcıda gerçek zamanlı ilgi / kafa karışıklığı ölçümü
-import { FaceDetector, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+import { FaceDetector, ObjectDetector, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
 const EMO = ["Kızgın", "İğrenme", "Korku", "Mutlu", "Üzgün", "Şaşkın", "Nötr"];
 const [ANG, DIS, FEA, HAP, SAD, SUR, NEU] = [0, 1, 2, 3, 4, 5, 6];
@@ -12,15 +12,17 @@ const video = $("video"), overlay = $("overlay"), octx = overlay.getContext("2d"
 const tl = $("timeline"), tctx = tl.getContext("2d");
 const startBtn = $("startBtn"), stopBtn = $("stopBtn"), fileInput = $("fileInput");
 
-let detector, session;
+let detector, phoneDetector, session;
+let lastPhones = [];   // son telefon tespitleri (her 2 analizde bir güncellenir)
+let frameNo = 0;
 let running = false, stream = null, startTime = 0, lastInfer = 0, lastSample = 0;
 let frameTimes = [];
 let smooth = { interest: null, confusion: null, probs: null };
-let acc = { interest: [], confusion: [], faces: [], looking: [] }; // son saniyenin ham değerleri
+let acc = { interest: [], confusion: [], faces: [], looking: [], phone: [] }; // son saniyenin ham değerleri
 let samples = [];      // {t, interest, confusion, faces, topic}
 let topics = [];       // {name, start}
 let notes = [];        // {t, kind, text}
-let lastNoteT = { confusion: -999, interest: -999 };
+let lastNoteT = { confusion: -999, interest: -999, phone: -999 };
 let currentTopic = "Genel";
 
 // ---------- Yükleme ----------
@@ -35,6 +37,16 @@ async function init() {
       runningMode: "IMAGE",
       minDetectionConfidence: 0.5,
     });
+    try {
+      // COCO üzerinde eğitilmiş EfficientDet-Lite0: yalnızca "cell phone" sınıfı
+      phoneDetector = await ObjectDetector.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite" },
+        runningMode: "IMAGE",
+        scoreThreshold: 0.3,
+        maxResults: 6,
+        categoryAllowlist: ["cell phone"],
+      });
+    } catch (e) { console.warn("Telefon dedektörü yüklenemedi", e); }
     ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
     session = await ort.InferenceSession.create("model/derscan_emotion.onnx", { executionProviders: ["wasm"] });
     startBtn.disabled = false;
@@ -97,9 +109,10 @@ let mode = "camera";
 function resetSession() {
   startTime = performance.now();
   samples = []; notes = []; topics = [{ name: currentTopic, start: 0 }];
-  lastNoteT = { confusion: -999, interest: -999 };
+  lastNoteT = { confusion: -999, interest: -999, phone: -999 };
   smooth = { interest: null, confusion: null, probs: null };
-  acc = { interest: [], confusion: [], faces: [], looking: [] };
+  acc = { interest: [], confusion: [], faces: [], looking: [], phone: [] };
+  lastPhones = []; frameNo = 0;
 }
 
 function stop(showReport) {
@@ -135,7 +148,7 @@ async function loop(now) {
     lastInfer = now;
     await analyzeFrame();
     frameTimes.push(now); frameTimes = frameTimes.filter((t) => now - t < 2000);
-    $("fps").textContent = `${(frameTimes.length / 2).toFixed(1)}/sn`;
+    stopBtn.title = `${(frameTimes.length / 2).toFixed(1)} analiz/sn`;
   }
   if (now - lastSample >= SAMPLE_MS) { lastSample = now; pushSample(); }
   $("elapsed").textContent = fmtTime(elapsedSec());
@@ -238,11 +251,49 @@ function scoreFace(p, front) {
   return { interest, confusion };
 }
 
+function detectPhones() {
+  if (!phoneDetector) return [];
+  // Her iki analizden birinde çalıştır: telefon dedektörü yüz dedektöründen ağır
+  if (frameNo++ % 2 === 0) {
+    lastPhones = phoneDetector.detect(work).detections.map((d) => {
+      const b = d.boundingBox;
+      return { x: b.originX, y: b.originY, w: b.width, h: b.height, score: d.categories[0].score };
+    });
+  }
+  return lastPhones;
+}
+
+// Her telefonu, telefonu tutuyor olması en olası yüzle eşleştir (yakın ve genelde yüzün altında)
+function matchPhones(faces, phones) {
+  const owner = new Array(faces.length).fill(false);
+  let unmatched = 0;
+  for (const p of phones) {
+    const px = p.x + p.w / 2, py = p.y + p.h / 2;
+    let best = -1, bestD = Infinity;
+    faces.forEach((f, i) => {
+      const dx = Math.abs(px - (f.x + f.w / 2)) / f.w;
+      const dy = (py - (f.y + f.h / 2)) / f.h;
+      if (dx < 2.5 && dy > -1 && dy < 4.5) {
+        const d = Math.hypot(dx, dy);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+    });
+    if (best >= 0) owner[best] = true; else unmatched++;
+  }
+  return { owner, unmatched };
+}
+
 async function analyzeFrame() {
   const boxes = detectFaces();
+  const phones = detectPhones();
   syncOverlay();
   octx.clearRect(0, 0, overlay.width, overlay.height);
+  phones.forEach(drawPhone);
+  const { owner, unmatched } = matchPhones(boxes, phones);
+  const phoneUsers = owner.filter(Boolean).length + unmatched;
   $("faceCount").textContent = boxes.length;
+  $("phoneCount").textContent = phoneUsers;
+  acc.phone.push(phoneUsers);
   if (!boxes.length) {
     acc.interest.push(0); acc.faces.push(0); acc.looking.push(0);
     $("lookingCount").textContent = 0;
@@ -255,12 +306,15 @@ async function analyzeFrame() {
   boxes.forEach((b, i) => {
     const front = frontalness(b.kp);
     const s = scoreFace(probs[i], front);
+    if (owner[i]) s.interest *= 0.15;   // telefonla ilgilenen kişi derse odaklı sayılmaz
     si += s.interest; sc += s.confusion;
-    if (front > 0.5) looking++;
+    if (front > 0.5 && !owner[i]) looking++;
     probs[i].forEach((v, k) => (mean[k] += v / boxes.length));
-    drawBox(b, probs[i], s);
+    drawBox(b, probs[i], s, owner[i]);
   });
-  acc.interest.push(si / boxes.length);
+  // Yüzü görünmeyen ama telefonu görünen kişiler ilgiyi 0 olarak etkiler
+  const people = boxes.length + unmatched;
+  acc.interest.push(si / people);
   acc.confusion.push(sc / boxes.length);
   acc.faces.push(boxes.length);
   acc.looking.push(looking);
@@ -275,20 +329,41 @@ function syncOverlay() {
   if (overlay.width !== Math.round(r.width * dpr)) { overlay.width = Math.round(r.width * dpr); overlay.height = Math.round(r.height * dpr); }
 }
 
-function drawBox(b, p, s) {
+function toOverlay(b) {
+  const W = video.videoWidth, H = video.videoHeight;
+  const sc = Math.min(overlay.width / W, overlay.height / H);
+  const ox = (overlay.width - W * sc) / 2, oy = (overlay.height - H * sc) / 2;
+  return { x: ox + b.x * sc, y: oy + b.y * sc, w: b.w * sc, h: b.h * sc };
+}
+
+function drawPhone(p) {
+  const { x, y, w, h } = toOverlay(p);
+  octx.save();
+  octx.setLineDash([8, 6]);
+  octx.lineWidth = Math.max(2, overlay.width / 500);
+  octx.strokeStyle = COLORS.red;
+  octx.strokeRect(x, y, w, h);
+  octx.restore();
+  const fs = Math.max(12, Math.min(20, w / 4));
+  octx.font = `700 ${fs}px "Atkinson Hyperlegible", sans-serif`;
+  octx.fillStyle = COLORS.red;
+  octx.fillText("Telefon", x, y + h + fs + 2);
+}
+
+function drawBox(b, p, s, phone) {
   // video object-fit: contain dönüşümü
   const W = video.videoWidth, H = video.videoHeight;
   const sc = Math.min(overlay.width / W, overlay.height / H);
   const ox = (overlay.width - W * sc) / 2, oy = (overlay.height - H * sc) / 2;
   const x = ox + b.x * sc, y = oy + b.y * sc, w = b.w * sc, h = b.h * sc;
-  const confused = s.confusion > 0.45;
+  const confused = s.confusion > 0.45 || phone;
   octx.lineWidth = Math.max(1.5, overlay.width / 600);
   octx.strokeStyle = confused ? COLORS.red : "rgba(255,255,255,.9)";
   octx.strokeRect(x, y, w, h);
   const top = p.indexOf(Math.max(...p));
   const fs = Math.max(12, Math.min(22, w / 5));
   octx.font = `700 ${fs}px "Atkinson Hyperlegible", sans-serif`;
-  const label = `${EMO[top]} ${Math.round(p[top] * 100)}%`;
+  const label = phone ? "Telefonda" : `${EMO[top]} ${Math.round(p[top] * 100)}%`;
   const tw = octx.measureText(label).width + 10;
   octx.fillStyle = confused ? COLORS.red : COLORS.ink;
   octx.fillRect(x, y - fs - 8, tw, fs + 8);
@@ -321,9 +396,10 @@ function pushSample() {
     confusion: acc.confusion.length ? avg(acc.confusion) * 100 : (samples.at(-1)?.confusion ?? 0),
     faces: Math.round(avg(acc.faces)),
     looking: Math.round(avg(acc.looking)),
+    phones: acc.phone.length ? Math.round(avg(acc.phone)) : 0,
   };
   samples.push(s);
-  acc = { interest: [], confusion: [], faces: [], looking: [] };
+  acc = { interest: [], confusion: [], faces: [], looking: [], phone: [] };
   detectMoments(t);
   drawTimeline();
 }
@@ -335,6 +411,11 @@ function windowAvg(key, secs) {
 }
 
 function detectMoments(t) {
+  const last3 = samples.slice(-3);
+  if (last3.length === 3 && last3.every((s) => s.phones > 0) && t - lastNoteT.phone > 30) {
+    notes.push({ t, kind: "phone", text: "telefona bakıldı" });
+    lastNoteT.phone = t;
+  }
   if (samples.length < 8) return;
   const c = windowAvg("confusion", 6), c20 = windowAvg("confusion", 30);
   if (c > 38 && c > c20 * 1.25 && t - lastNoteT.confusion > 30) {
@@ -410,9 +491,9 @@ function drawTimeline() {
   // kırmızı kalem notları
   notes.forEach((n) => {
     const i = samples.findIndex((s) => s.t >= n.t - 0.01);
-    const v = smoothAt(i < 0 ? samples.length - 1 : i, n.kind);
+    const v = smoothAt(i < 0 ? samples.length - 1 : i, n.kind === "phone" ? "interest" : n.kind);
     const x = X(n.t), y = Y(v);
-    const col = n.kind === "confusion" ? COLORS.red : COLORS.ink;
+    const col = n.kind === "interest" ? COLORS.ink : COLORS.red;
     c.strokeStyle = col; c.lineWidth = 1.8;
     c.beginPath(); c.ellipse(x, y, 13, 9, -0.2, 0.2, Math.PI * 2.05); c.stroke();
     c.fillStyle = col; c.font = "700 19px Caveat, cursive";
@@ -442,7 +523,8 @@ function topicStats() {
     if (!ss.length) return null;
     const avg = (k) => ss.reduce((x, s) => x + s[k], 0) / ss.length;
     const peak = ss.reduce((m, s) => (s.confusion > m.confusion ? s : m), ss[0]);
-    return { name: tp.name, dur: stop - tp.start > end ? end - tp.start : Math.min(stop, end) - tp.start, interest: avg("interest"), confusion: avg("confusion"), peak };
+    const phoneSec = ss.filter((s) => s.phones > 0).length;
+    return { phoneSec, name: tp.name, dur: stop - tp.start > end ? end - tp.start : Math.min(stop, end) - tp.start, interest: avg("interest"), confusion: avg("confusion"), peak };
   }).filter(Boolean);
 }
 
@@ -466,20 +548,26 @@ function buildReport() {
     text = `Ortalama ilgi ${Math.round(meanI)}, ortalama kafa karışıklığı ${Math.round(worst.confusion)}. ` +
       `Karışıklığın zirve yaptığı an ${fmtTime(worst.peak.t)}. Konuları işaretlerseniz rapor konu bazında karşılaştırma yapar.`;
   }
+  const phoneTotal = st.reduce((x, s) => x + s.phoneSec, 0);
+  if (phoneTotal >= 3) {
+    const ph = st.reduce((m, s) => (s.phoneSec > m.phoneSec ? s : m), st[0]);
+    text += ` Toplam ${fmtTime(phoneTotal)} boyunca telefonla ilgilenildi` + (st.length > 1 ? `, en çok “${ph.name}” sırasında.` : ".");
+  }
   $("reportSummary").textContent = text;
   $("topicTable").innerHTML = st.map((s) => `
     <tr class="${st.length > 1 && s === worst ? "worst" : ""}">
       <td>${escapeHtml(s.name)}</td><td>${fmtTime(s.dur)}</td>
       <td>${Math.round(s.interest)}</td><td>${Math.round(s.confusion)}</td>
       <td>${Math.round(s.peak.confusion)} <small>(${fmtTime(s.peak.t)})</small></td>
+      <td>${s.phoneSec ? fmtTime(s.phoneSec) : "–"}</td>
     </tr>`).join("");
   $("report").hidden = false;
   $("report").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
 $("csvBtn").addEventListener("click", () => {
-  const rows = [["saniye", "konu", "ilgi", "kafa_karisikligi", "yuz_sayisi", "ekrana_bakan"]]
-    .concat(samples.map((s) => [s.t.toFixed(1), `"${s.topic.replace(/"/g, '""')}"`, s.interest.toFixed(1), s.confusion.toFixed(1), s.faces, s.looking]));
+  const rows = [["saniye", "konu", "ilgi", "kafa_karisikligi", "yuz_sayisi", "ekrana_bakan", "telefonda"]]
+    .concat(samples.map((s) => [s.t.toFixed(1), `"${s.topic.replace(/"/g, '""')}"`, s.interest.toFixed(1), s.confusion.toFixed(1), s.faces, s.looking, s.phones]));
   download("dersnabzi_oturum.csv", "﻿" + rows.map((r) => r.join(",")).join("\n"), "text/csv");
 });
 $("jsonBtn").addEventListener("click", () => {
