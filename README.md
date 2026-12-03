@@ -17,7 +17,7 @@ Bir öğretmen ya da sunumcu, anlatırken dinleyicinin anlayıp anlamadığını
 - **Anonim kişi takibi:** her yüz kimliği tanınmadan, yalnızca ekrandaki konumuyla kareden kareye takip edilir ve "Öğrenci 1, Öğrenci 2…" gibi oturumluk bir numara alır. Raporda varsayılan olarak kapalı olan kişi bazlı tablo, sınıfın bir kısmının mı yoksa tamamının mı koptuğunu gösterir. Yüz özelliği ya da görüntü saklanmaz, oturum bitince numaralar sıfırlanır.
 - **Otomatik notlar:** kafa karışıklığının sıçradığı ya da ilginin düştüğü anlar, zaman çizelgesine kırmızı kalemle işaretlenir.
 - **Oturum raporu:** konu bazında ortalama ilgi, kafa karışıklığı ve zirve anları. En problemli konu vurgulanır.
-- **İndirilebilir rapor (PDF/HTML):** özet, ana göstergeler, dersin akış grafiği, önemli anlar, sınıfın duygu dağılımı, konu tablosu, kurallara dayalı öneriler ve (açıksa) anonim kişi tablosu tek bir A4 belgede. Ham veri CSV/JSON olarak da indirilebilir.
+- **İndirilebilir PDF rapor:** özet, ana göstergeler, dersin akış grafiği, önemli anlar, sınıfın duygu dağılımı, konu tablosu, kurallara dayalı öneriler ve (açıksa) anonim kişi tablosu tek bir A4 belgede. Ham veri CSV/JSON olarak da indirilebilir.
 - **Gizlilik:** tüm işlem tarayıcıda yapılır. Görüntü hiçbir sunucuya gönderilmez, kaydedilmez.
 
 ## Nasıl çalışır?
