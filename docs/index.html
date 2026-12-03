@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DersNabzı · Dersin nabzını canlı tut</title>
+<meta name="description" content="Webcam veya online ders ekranından dinleyicilerin ilgisini ve kafa karışıklığını tarayıcıda, gerçek zamanlı ölçen derin öğrenme paneli.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Caveat:wght@500;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>DersNabzı</h1>
+    <p>Dinleyicilerin ilgisini ve kafa karışıklığını ders sürerken görün.</p>
+  </div>
+  <div class="controls" role="group" aria-label="Kaynak seçimi">
+    <div class="source" role="radiogroup" aria-label="Görüntü kaynağı">
+      <label><input type="radio" name="src" value="camera" checked> Kamera</label>
+      <label><input type="radio" name="src" value="screen"> Online ders ekranı</label>
+      <label><input type="radio" name="src" value="file"> Video dosyası</label>
+      <input type="file" id="fileInput" accept="video/*" hidden>
+    </div>
+    <button id="startBtn" class="primary" disabled>Model yükleniyor…</button>
+    <button id="stopBtn" class="ghost" hidden>Oturumu bitir</button>
+  </div>
+</header>
+
+<main>
+  <section class="live" aria-label="Canlı görüntü ve ölçümler">
+    <div class="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+      <div id="stageEmpty" class="stage-empty">
+        <p class="big">Kaynağı seçip <b>Başlat</b>'a basın.</p>
+        <p>Görüntü bilgisayarınızdan çıkmaz: yüz bulma ve duygu modeli tamamen tarayıcınızda çalışır.</p>
+        <p class="tip">Online derste: Zoom, Meet veya Teams'i galeri görünümüne alın ve “Online ders ekranı” ile o pencereyi paylaşın. Panel ekrandaki tüm yüzleri ayrı ayrı okur.</p>
+      </div>
+    </div>
+
+    <div class="readout">
+      <div class="meter interest">
+        <span class="meter-name">İlgi</span>
+        <span class="meter-value" id="interestVal">–</span>
+        <div class="bar"><i id="interestBar"></i></div>
+      </div>
+      <div class="meter confusion">
+        <span class="meter-name">Kafa karışıklığı</span>
+        <span class="meter-value" id="confusionVal">–</span>
+        <div class="bar"><i id="confusionBar"></i></div>
+      </div>
+      <dl class="facts">
+        <div><dt>Görülen yüz</dt><dd id="faceCount">0</dd></div>
+        <div><dt>Ekrana bakan</dt><dd id="lookingCount">0</dd></div>
+        <div><dt>Süre</dt><dd id="elapsed">00:00</dd></div>
+        <div><dt>Hız</dt><dd id="fps">–</dd></div>
+      </dl>
+      <div class="emotions" aria-label="Anlık duygu dağılımı">
+        <h2>Sınıfın yüz ifadesi</h2>
+        <ul id="emoList"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="timeline-wrap" aria-label="Zaman çizelgesi">
+    <div class="timeline-head">
+      <h2>Dersin akışı</h2>
+      <form id="topicForm" class="topic">
+        <label for="topicInput">Şu an anlatılan konu</label>
+        <input id="topicInput" placeholder="Örn. Geri yayılım" autocomplete="off" maxlength="40">
+        <button type="submit" class="ghost">Konuyu başlat</button>
+      </form>
+      <div class="legend">
+        <span class="lg-interest">ilgi</span>
+        <span class="lg-confusion">kafa karışıklığı</span>
+      </div>
+    </div>
+    <canvas id="timeline" height="260" aria-label="İlgi ve kafa karışıklığının zaman içindeki değişimi"></canvas>
+  </section>
+
+  <section id="report" class="report" hidden aria-label="Oturum raporu">
+    <div class="report-head">
+      <h2>Oturum raporu</h2>
+      <div class="report-actions">
+        <button id="csvBtn" class="ghost">CSV indir</button>
+        <button id="jsonBtn" class="ghost">JSON indir</button>
+      </div>
+    </div>
+    <p id="reportSummary" class="summary"></p>
+    <table>
+      <thead><tr><th>Konu</th><th>Süre</th><th>Ort. ilgi</th><th>Ort. kafa karışıklığı</th><th>En yüksek karışıklık</th></tr></thead>
+      <tbody id="topicTable"></tbody>
+    </table>
+  </section>
+
+  <section class="about" aria-label="Model hakkında">
+    <details>
+      <summary>Model ve ölçümler nasıl çalışıyor?</summary>
+      <div class="about-grid">
+        <div>
+          <h3>Boru hattı</h3>
+          <ol>
+            <li>MediaPipe yüz dedektörü her karedeki yüzleri ve 6 yüz noktasını bulur.</li>
+            <li>Her yüz kırpılır, 48×48 gri tonlu görüntüye çevrilir.</li>
+            <li>Kendi eğittiğimiz CNN (FER2013, 7 duygu) olasılıkları üretir. Model ONNX Runtime Web ile tarayıcıda çalışır.</li>
+            <li>Duygu olasılıkları ve baş yönü ilgi ile kafa karışıklığı skorlarına dönüştürülür, sonra zamanda yumuşatılır.</li>
+          </ol>
+          <h3>Skorlar</h3>
+          <p><b>İlgi</b>: kişinin ekrana dönük olma derecesi × ifade katsayısı (mutlu/şaşkın yükseltir, üzgün düşürür). Yüz yoksa 0.</p>
+          <p><b>Kafa karışıklığı</b>: kaş çatma ve gerginlikle ilişkili sınıfların (kızgın, korku, şaşkın, üzgün, iğrenme) ağırlıklı toplamı, mutluluk kadar azaltılır.</p>
+          <p class="note">Bunlar bireyleri yargılamak için değil, dersin hangi anında sınıfın koptuğunu görmek için tasarlanmış toplu göstergelerdir.</p>
+        </div>
+        <div>
+          <h3>Test sonuçları <small>(FER2013 privateTest, 3.589 görüntü)</small></h3>
+          <dl class="metrics" id="metricsBox"><div><dt>Doğruluk</dt><dd>–</dd></div></dl>
+          <canvas id="cmCanvas" width="380" height="380" aria-label="Karışıklık matrisi"></canvas>
+        </div>
+      </div>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <p>Görüntüler hiçbir sunucuya gönderilmez. Kaynak kodu ve eğitim adımları README'de.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
