@@ -112,7 +112,7 @@ function resetSession() {
   lastNoteT = { confusion: -999, interest: -999, phone: -999 };
   smooth = { interest: null, confusion: null, probs: null };
   acc = { interest: [], confusion: [], faces: [], looking: [], phone: [] };
-  lastPhones = []; frameNo = 0;
+  lastPhones = []; frameNo = 0; phoneTracks = [];
 }
 
 function stop(showReport) {
@@ -263,24 +263,48 @@ function detectPhones() {
   return lastPhones;
 }
 
-// Her telefonu, telefonu tutuyor olması en olası yüzle eşleştir (yakın ve genelde yüzün altında)
+// Baş yönü bileşenleri: yaw (sağa/sola), pitch (aşağı/yukarı)
+function headPose(kp) {
+  if (!kp || kp.length < 3) return { yaw: 0, pitch: 0.55 };
+  const [rEye, lEye, nose] = kp;
+  const ex = (rEye.x + lEye.x) / 2, ey = (rEye.y + lEye.y) / 2;
+  const d = Math.hypot(rEye.x - lEye.x, rEye.y - lEye.y) || 1;
+  return { yaw: (nose.x - ex) / d, pitch: (nose.y - ey) / d };
+}
+
+// Telefon kullanımı = telefon kişinin elinde/önünde VE kişi ekrana değil telefona bakıyor.
+// Telefon yakında olsa bile kişi ekrana dönükse sayılmaz.
+let phoneTracks = [];   // {cx, cy, w, streak} — kareler arası basit yüz takibi
+const PHONE_STREAK = 3; // ~0.5 sn kesintisiz
+
 function matchPhones(faces, phones) {
-  const owner = new Array(faces.length).fill(false);
-  let unmatched = 0;
-  for (const p of phones) {
-    const px = p.x + p.w / 2, py = p.y + p.h / 2;
-    let best = -1, bestD = Infinity;
-    faces.forEach((f, i) => {
-      const dx = Math.abs(px - (f.x + f.w / 2)) / f.w;
-      const dy = (py - (f.y + f.h / 2)) / f.h;
-      if (dx < 2.5 && dy > -1 && dy < 4.5) {
-        const d = Math.hypot(dx, dy);
-        if (d < bestD) { bestD = d; best = i; }
-      }
+  const using = faces.map((f) => {
+    const fx = f.x + f.w / 2, fy = f.y + f.h / 2;
+    const pose = headPose(f.kp);
+    const front = frontalness(f.kp);
+    return phones.some((p) => {
+      const px = p.x + p.w / 2, py = p.y + p.h / 2;
+      const dx = (px - fx) / f.w, dy = (py - fy) / f.h;
+      // Yakınlık: telefon yüzün önünde/altında, omuz genişliği içinde
+      if (Math.abs(dx) > 1.6 || dy < -0.6 || dy > 3.2) return false;
+      // Telefon yüz hizasına kaldırılmış ve yüzün önündeyse kişi ona bakıyordur
+      const raised = dy < 1.1 && Math.abs(dx) < 1.0;
+      // Baş aşağı eğik ya da telefona doğru dönük
+      const lookingDown = pose.pitch > 0.78;
+      const turnedToPhone = Math.abs(pose.yaw) > 0.2 && Math.sign(pose.yaw) === Math.sign(dx);
+      return raised || lookingDown || turnedToPhone || front < 0.45;
     });
-    if (best >= 0) owner[best] = true; else unmatched++;
-  }
-  return { owner, unmatched };
+  });
+  // Kısa süreli yanlış tespitleri ele: aynı yüz birkaç kare üst üste kullanıyor görünmeli
+  const next = faces.map((f, i) => {
+    const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+    const prev = phoneTracks.find((t) => Math.hypot(t.cx - cx, t.cy - cy) < f.w * 0.6);
+    const p = prev ? prev.streak : 0;
+    // Artarken hızlı, düşerken yavaş: telefon bir kare kaçırılınca etiket titremesin
+    return { cx, cy, w: f.w, streak: using[i] ? Math.min(p + 1, 6) : Math.max(0, p - 2) };
+  });
+  phoneTracks = next;
+  return { owner: next.map((t) => t.streak >= PHONE_STREAK), unmatched: 0 };
 }
 
 async function analyzeFrame() {
