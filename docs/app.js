@@ -701,10 +701,6 @@ $("pdfBtn").addEventListener("click", () => {
   w.document.close();
 });
 
-$("htmlBtn").addEventListener("click", () => {
-  download(reportFileName("html"), buildReportHTML(reportData()), "text/html");
-});
-
 $("csvBtn").addEventListener("click", () => {
   const rows = [["saniye", "konu", "ilgi", "kafa_karisikligi", "yuz_sayisi", "ekrana_bakan", "telefonda"]]
     .concat(samples.map((s) => [s.t.toFixed(1), `"${s.topic.replace(/"/g, '""')}"`, s.interest.toFixed(1), s.confusion.toFixed(1), s.faces, s.looking, s.phones]));
