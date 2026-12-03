@@ -1,5 +1,6 @@
 // DersNabzı — tarayıcıda gerçek zamanlı ilgi / kafa karışıklığı ölçümü
 import { FaceDetector, ObjectDetector, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+import { buildReportHTML } from "./report.js";
 
 const EMO = ["Kızgın", "İğrenme", "Korku", "Mutlu", "Üzgün", "Şaşkın", "Nötr"];
 const [ANG, DIS, FEA, HAP, SAD, SUR, NEU] = [0, 1, 2, 3, 4, 5, 6];
@@ -24,6 +25,9 @@ let topics = [];       // {name, start}
 let notes = [];        // {t, kind, text}
 let lastNoteT = { confusion: -999, interest: -999, phone: -999 };
 let currentTopic = "Genel";
+// Rapor için oturum geneli birikimler
+let sessionEmo = new Array(7).fill(0), lookSum = 0, lookTotal = 0, maxFaces = 0;
+let sessionDate = new Date(), lastSummary = "", modelAcc = null;
 
 // ---------- Yükleme ----------
 async function init() {
@@ -114,6 +118,7 @@ function resetSession() {
   smooth = { interest: null, confusion: null, probs: null };
   acc = { interest: [], confusion: [], faces: [], looking: [], phone: [] };
   lastPhones = []; frameNo = 0; tracks = []; nextId = 1; lastAnalysisT = 0;
+  sessionEmo = new Array(7).fill(0); lookSum = 0; lookTotal = 0; maxFaces = 0; sessionDate = new Date();
 }
 
 function stop(showReport) {
@@ -307,7 +312,7 @@ function assignTracks(faces, t) {
     let tr = faceTrack[i];
     if (!tr) {
       tr = { id: nextId++, streak: 0, firstSeen: t,
-             stats: { seen: 0, interest: 0, confusion: 0, phone: 0, looking: 0 } };
+             stats: { seen: 0, interest: 0, confusion: 0, phone: 0, looking: 0, emo: new Array(7).fill(0) } };
       tracks.push(tr);
       faceTrack[i] = tr;
     }
@@ -351,6 +356,7 @@ async function analyzeFrame() {
   });
   const phoneUsers = owner.filter(Boolean).length;
   $("faceCount").textContent = boxes.length;
+  maxFaces = Math.max(maxFaces, boxes.length);
   $("phoneCount").textContent = phoneUsers;
   acc.phone.push(phoneUsers);
   if (!boxes.length) {
@@ -375,6 +381,8 @@ async function analyzeFrame() {
     st.seen += dt; st.interest += s.interest * dt; st.confusion += s.confusion * dt;
     if (owner[i]) st.phone += dt;
     if (isLooking) st.looking += dt;
+    probs[i].forEach((v, k) => { st.emo[k] += v * dt; sessionEmo[k] += v * dt; });
+    lookTotal += dt; if (isLooking) lookSum += dt;
     drawBox(b, probs[i], s, owner[i], faceTrack[i].id);
   });
   acc.interest.push(si / boxes.length);
@@ -476,27 +484,27 @@ function windowAvg(key, secs) {
 function detectMoments(t) {
   const last3 = samples.slice(-3);
   if (last3.length === 3 && last3.every((s) => s.phones > 0) && t - lastNoteT.phone > 30) {
-    notes.push({ t, kind: "phone", text: "telefona bakıldı" });
+    notes.push({ t, kind: "phone", text: "telefona bakıldı", topic: currentTopic });
     lastNoteT.phone = t;
   }
   if (samples.length < 8) return;
   const c = windowAvg("confusion", 6), c20 = windowAvg("confusion", 30);
   if (c > 38 && c > c20 * 1.25 && t - lastNoteT.confusion > 30) {
-    notes.push({ t, kind: "confusion", text: "burada kafalar karıştı" });
+    notes.push({ t, kind: "confusion", text: "burada kafalar karıştı", topic: currentTopic });
     lastNoteT.confusion = t;
   }
   const i = windowAvg("interest", 10);
   if (i < 35 && t - lastNoteT.interest > 45) {
-    notes.push({ t, kind: "interest", text: "ilgi düştü" });
+    notes.push({ t, kind: "interest", text: "ilgi düştü", topic: currentTopic });
     lastNoteT.interest = t;
   }
 }
 
-function drawTimeline() {
-  const dpr = window.devicePixelRatio || 1;
-  const cssW = tl.clientWidth || 800, cssH = 260;
+function drawTimeline(forceW) {
+  const dpr = forceW ? 2 : (window.devicePixelRatio || 1);
+  const cssW = forceW || tl.clientWidth || 800, cssH = 260;
   tl.width = cssW * dpr; tl.height = cssH * dpr;
-  tl.style.height = cssH + "px";
+  if (!forceW) tl.style.height = cssH + "px";
   const c = tctx;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, cssW, cssH);
@@ -587,7 +595,7 @@ function topicStats() {
     const avg = (k) => ss.reduce((x, s) => x + s[k], 0) / ss.length;
     const peak = ss.reduce((m, s) => (s.confusion > m.confusion ? s : m), ss[0]);
     const phoneSec = ss.filter((s) => s.phones > 0).length;
-    return { phoneSec, name: tp.name, dur: stop - tp.start > end ? end - tp.start : Math.min(stop, end) - tp.start, interest: avg("interest"), confusion: avg("confusion"), peak };
+    return { phoneSec, start: tp.start, name: tp.name, dur: stop - tp.start > end ? end - tp.start : Math.min(stop, end) - tp.start, interest: avg("interest"), confusion: avg("confusion"), peak };
   }).filter(Boolean);
 }
 
@@ -616,6 +624,7 @@ function buildReport() {
     const ph = st.reduce((m, s) => (s.phoneSec > m.phoneSec ? s : m), st[0]);
     text += ` Toplam ${fmtTime(phoneTotal)} boyunca telefonla ilgilenildi` + (st.length > 1 ? `, en çok “${ph.name}” sırasında.` : ".");
   }
+  lastSummary = text;
   $("reportSummary").textContent = text;
   $("topicTable").innerHTML = st.map((s) => `
     <tr class="${st.length > 1 && s === worst ? "worst" : ""}">
@@ -642,6 +651,7 @@ function peopleStats() {
     confusion: (tr.stats.confusion / tr.stats.seen) * 100,
     looking: (tr.stats.looking / tr.stats.seen) * 100,
     phone: tr.stats.phone,
+    topEmo: EMO[tr.stats.emo.indexOf(Math.max(...tr.stats.emo))],
   }));
 }
 
@@ -650,6 +660,49 @@ $("peopleBtn").addEventListener("click", () => {
   wrap.hidden = !wrap.hidden;
   btn.setAttribute("aria-expanded", String(!wrap.hidden));
   btn.textContent = wrap.hidden ? "Tabloyu göster" : "Tabloyu gizle";
+});
+
+function reportData() {
+  const st = topicStats();
+  const mean = (k) => samples.reduce((x, s) => x + s[k], 0) / samples.length;
+  const phoneTotal = st.reduce((x, s) => x + s.phoneSec, 0);
+  const ph = st.reduce((m, s) => (s.phoneSec > m.phoneSec ? s : m), st[0]);
+  // Zaman çizelgesini rapor için yüksek çözünürlükte çiz
+  drawTimeline(1600);
+  const img = tl.toDataURL("image/png");
+  drawTimeline();
+  const ppl = peopleStats();
+  return {
+    dateStr: sessionDate.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }),
+    timeStr: sessionDate.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
+    duration: samples.at(-1).t, mode, summary: lastSummary,
+    meanInterest: mean("interest"), meanConfusion: mean("confusion"),
+    lookingRatio: lookTotal ? (lookSum / lookTotal) * 100 : 0,
+    phoneTotal, phoneTopic: ph ? ph.name : "", maxFaces,
+    peopleCount: ppl.length, sawFaces: samples.some((s) => s.faces > 0),
+    topics: st, notes, samples, emo: sessionEmo, timelineImg: img,
+    people: $("peopleWrap").hidden ? null : ppl,   // kişi tablosu yalnızca açıkken rapora girer
+    accuracy: modelAcc,
+  };
+}
+
+function reportFileName(ext) {
+  const d = sessionDate;
+  const p = (n) => String(n).padStart(2, "0");
+  return `DersNabzi rapor ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${ext}`;
+}
+
+$("pdfBtn").addEventListener("click", () => {
+  const html = buildReportHTML(reportData());
+  const w = window.open("", "_blank");
+  if (!w) { alert("Rapor penceresi açılamadı. Tarayıcının açılır pencere engelini bu site için kapatıp tekrar deneyin."); return; }
+  w.document.open();
+  w.document.write(html.replace("</body>", `<script>document.title=${JSON.stringify(reportFileName("pdf").replace(/\.pdf$/, ""))};document.fonts.ready.then(()=>setTimeout(()=>print(),300));<\/script></body>`));
+  w.document.close();
+});
+
+$("htmlBtn").addEventListener("click", () => {
+  download(reportFileName("html"), buildReportHTML(reportData()), "text/html");
 });
 
 $("csvBtn").addEventListener("click", () => {
@@ -671,6 +724,7 @@ function download(name, content, type) {
 async function loadMetrics() {
   try {
     const m = await fetch("model/metrics.json").then((r) => r.json());
+    modelAcc = m.test_accuracy;
     $("metricsBox").innerHTML = `
       <div><dt>Doğruluk</dt><dd>${(m.test_accuracy * 100).toFixed(1)}%</dd></div>
       <div><dt>Makro F1</dt><dd>${(m.test_macro_f1 * 100).toFixed(1)}</dd></div>
