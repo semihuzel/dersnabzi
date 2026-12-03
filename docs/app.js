@@ -1,6 +1,7 @@
 // DersNabzı — tarayıcıda gerçek zamanlı ilgi / kafa karışıklığı ölçümü
 import { FaceDetector, ObjectDetector, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
-import { buildReportHTML } from "./report.js?v=9";
+import { buildReportHTML } from "./report.js?v=10";
+import { openMini, closeMini, updateMini, miniSupported, miniOpen } from "./mini.js?v=10";
 
 const EMO = ["Kızgın", "İğrenme", "Korku", "Mutlu", "Üzgün", "Şaşkın", "Nötr"];
 const [ANG, DIS, FEA, HAP, SAD, SUR, NEU] = [0, 1, 2, 3, 4, 5, 6];
@@ -107,6 +108,7 @@ async function start() {
   $("peopleWrap").hidden = true; $("peopleBtn").textContent = "Tabloyu göster"; $("peopleBtn").setAttribute("aria-expanded", "false");
   startBtn.hidden = true;
   stopBtn.hidden = false;
+  $("miniBtn").hidden = !miniSupported();
   requestAnimationFrame(loop);
 }
 let mode = "camera";
@@ -128,6 +130,7 @@ function stop(showReport) {
   video.pause();
   octx.clearRect(0, 0, overlay.width, overlay.height);
   startBtn.hidden = false; stopBtn.hidden = true;
+  $("miniBtn").hidden = true; closeMini();
   startBtn.textContent = "Yeni oturum başlat";
   if (showReport && samples.length > 2) buildReport();
 }
@@ -148,18 +151,39 @@ $("topicForm").addEventListener("submit", (e) => {
 const elapsedSec = () => (performance.now() - startTime) / 1000;
 
 // ---------- Ana döngü ----------
-async function loop(now) {
+// Analiz adımı. Sekme önplandayken requestAnimationFrame, arka plandayken (öğretmen slaytlara
+// geçtiğinde) bir Web Worker zamanlayıcısı tarafından çağrılır; tarayıcı arka plan sekmelerinde
+// requestAnimationFrame'i durdurduğu için mini gösterge aksi hâlde donardı.
+let busy = false;
+async function tick(now) {
+  if (!running || busy) return;
+  busy = true;
+  try {
+    if (now - lastInfer >= INFER_INTERVAL_MS && video.readyState >= 2) {
+      lastInfer = now;
+      await analyzeFrame();
+      frameTimes.push(now); frameTimes = frameTimes.filter((t) => now - t < 2000);
+      stopBtn.title = `${(frameTimes.length / 2).toFixed(1)} analiz/sn`;
+    }
+    if (now - lastSample >= SAMPLE_MS) { lastSample = now; pushSample(); }
+    $("elapsed").textContent = fmtTime(elapsedSec());
+  } finally { busy = false; }
+}
+
+let lastRafT = 0;
+function loop(now) {
   if (!running) return;
-  if (now - lastInfer >= INFER_INTERVAL_MS && video.readyState >= 2) {
-    lastInfer = now;
-    await analyzeFrame();
-    frameTimes.push(now); frameTimes = frameTimes.filter((t) => now - t < 2000);
-    stopBtn.title = `${(frameTimes.length / 2).toFixed(1)} analiz/sn`;
-  }
-  if (now - lastSample >= SAMPLE_MS) { lastSample = now; pushSample(); }
-  $("elapsed").textContent = fmtTime(elapsedSec());
+  lastRafT = performance.now();
+  tick(now);
   requestAnimationFrame(loop);
 }
+
+const bgTimer = new Worker(URL.createObjectURL(new Blob(
+  ["setInterval(() => postMessage(0), 200);"], { type: "text/javascript" })));
+bgTimer.onmessage = () => {
+  // Sekme gizliyse ya da pencere başka bir uygulamanın altında kaldığı için rAF durduysa
+  if (running && (document.hidden || performance.now() - lastRafT > 400)) tick(performance.now());
+};
 
 const work = document.createElement("canvas");
 const wctx = work.getContext("2d", { willReadFrequently: true });
@@ -454,7 +478,36 @@ function updateMeters() {
     $("eb" + k).style.width = (v * 100).toFixed(0) + "%";
     $("ev" + k).textContent = Math.round(v * 100);
   });
+  pushMini(iv, smooth.confusion == null ? null : cv);
 }
+
+// ---------- Köşede kayan mini gösterge ----------
+function pushMini(iv, cv) {
+  if (!miniOpen()) return;
+  const t = elapsedSec();
+  const recent = notes.filter((n) => t - n.t < 12).at(-1);
+  updateMini({
+    interest: iv, confusion: cv,
+    faces: $("faceCount").textContent, looking: $("lookingCount").textContent, phones: $("phoneCount").textContent,
+    elapsed: fmtTime(t),
+    history: samples.map((s, i) => ({ interest: smoothAt(i, "interest"), confusion: smoothAt(i, "confusion") })),
+    note: recent ? { text: recent.text, kind: recent.kind } : null,
+  });
+}
+
+function setMiniBtn() { $("miniBtn").textContent = miniOpen() ? "Mini göstergeyi kapat" : "Mini gösterge"; }
+
+$("miniBtn").addEventListener("click", async () => {
+  if (miniOpen()) { closeMini(); setMiniBtn(); return; }
+  try {
+    await openMini(setMiniBtn);
+    setMiniBtn();
+    pushMini(Math.round((smooth.interest ?? 0) * 100), smooth.confusion == null ? null : Math.round(smooth.confusion * 100));
+  } catch (e) {
+    console.warn(e);
+    alert("Mini gösterge açılamadı. Chrome veya Edge'in güncel sürümünü kullanın.");
+  }
+});
 
 // ---------- Zaman çizelgesi ----------
 function pushSample() {
