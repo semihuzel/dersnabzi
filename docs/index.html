@@ -93,6 +93,19 @@
       <thead><tr><th>Konu</th><th>Süre</th><th>Ort. ilgi</th><th>Ort. kafa karışıklığı</th><th>En yüksek karışıklık</th><th>Telefon süresi</th></tr></thead>
       <tbody id="topicTable"></tbody>
     </table>
+    <div class="people">
+      <div class="people-head">
+        <h3>Kişi bazında</h3>
+        <button id="peopleBtn" class="ghost" aria-expanded="false" aria-controls="peopleWrap">Tabloyu göster</button>
+      </div>
+      <p class="people-note">Numaralar anonimdir: kimse tanınmaz, yüz saklanmaz. Kişiler yalnızca bu oturumda ekrandaki konumlarıyla takip edilir ve oturum bitince numaralar sıfırlanır. Bu tablo kimseye not vermek için değil, sınıfın bir kısmının mı yoksa tamamının mı koptuğunu görmek içindir.</p>
+      <div id="peopleWrap" hidden>
+        <table>
+          <thead><tr><th>Kişi</th><th>Görüldüğü süre</th><th>Ort. ilgi</th><th>Ort. kafa karışıklığı</th><th>Ekrana bakma</th><th>Telefon süresi</th></tr></thead>
+          <tbody id="peopleTable"></tbody>
+        </table>
+      </div>
+    </div>
   </section>
 
   <section class="about" aria-label="Model hakkında">

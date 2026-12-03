@@ -100,6 +100,7 @@ async function start() {
   running = true;
   $("stageEmpty").hidden = true;
   $("report").hidden = true;
+  $("peopleWrap").hidden = true; $("peopleBtn").textContent = "Tabloyu göster"; $("peopleBtn").setAttribute("aria-expanded", "false");
   startBtn.hidden = true;
   stopBtn.hidden = false;
   requestAnimationFrame(loop);
@@ -112,7 +113,7 @@ function resetSession() {
   lastNoteT = { confusion: -999, interest: -999, phone: -999 };
   smooth = { interest: null, confusion: null, probs: null };
   acc = { interest: [], confusion: [], faces: [], looking: [], phone: [] };
-  lastPhones = []; frameNo = 0; phoneTracks = [];
+  lastPhones = []; frameNo = 0; tracks = []; nextId = 1; lastAnalysisT = 0;
 }
 
 function stop(showReport) {
@@ -272,49 +273,83 @@ function headPose(kp) {
   return { yaw: (nose.x - ex) / d, pitch: (nose.y - ey) / d };
 }
 
-// Telefon kullanımı = telefon kişinin elinde/önünde VE kişi ekrana değil telefona bakıyor.
-// Telefon yakında olsa bile kişi ekrana dönükse sayılmaz.
-let phoneTracks = [];   // {cx, cy, w, streak} — kareler arası basit yüz takibi
-const PHONE_STREAK = 3; // ~0.5 sn kesintisiz
+// ---------- Anonim kişi takibi ----------
+// Yüzler kimlik tanınmadan, yalnızca konumlarına göre kareden kareye eşleştirilir.
+// Her yeni kişiye oturum içinde geçerli bir numara verilir (Öğrenci 1, 2, ...).
+// Görüntü ya da yüz özelliği saklanmaz; oturum bitince numaralar sıfırlanır.
+let tracks = [];        // {id, cx, cy, w, lastSeen, streak, stats}
+let nextId = 1;
+let lastAnalysisT = 0;
+const TRACK_TTL = 4;    // sn: bu süre görünmeyen kişinin izi kapanır
+const PHONE_STREAK = 3; // ~0.5 sn kesintisiz telefon kullanımı
 
-function matchPhones(faces, phones) {
-  const using = faces.map((f) => {
-    const fx = f.x + f.w / 2, fy = f.y + f.h / 2;
-    const pose = headPose(f.kp);
-    const front = frontalness(f.kp);
-    return phones.some((p) => {
-      const px = p.x + p.w / 2, py = p.y + p.h / 2;
-      const dx = (px - fx) / f.w, dy = (py - fy) / f.h;
-      // Yakınlık: telefon yüzün önünde/altında, omuz genişliği içinde
-      if (Math.abs(dx) > 1.6 || dy < -0.6 || dy > 3.2) return false;
-      // Telefon yüz hizasına kaldırılmış ve yüzün önündeyse kişi ona bakıyordur
-      const raised = dy < 1.1 && Math.abs(dx) < 1.0;
-      // Baş aşağı eğik ya da telefona doğru dönük
-      const lookingDown = pose.pitch > 0.78;
-      const turnedToPhone = Math.abs(pose.yaw) > 0.2 && Math.sign(pose.yaw) === Math.sign(dx);
-      return raised || lookingDown || turnedToPhone || front < 0.45;
+function assignTracks(faces, t) {
+  const alive = tracks.filter((tr) => t - tr.lastSeen <= TRACK_TTL);
+  // Tüm aday çiftlerini mesafeye göre sırala, açgözlü eşleştir
+  const pairs = [];
+  faces.forEach((f, i) => {
+    const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+    alive.forEach((tr, j) => {
+      const d = Math.hypot(tr.cx - cx, tr.cy - cy) / Math.max(f.w, tr.w);
+      const sizeRatio = Math.max(f.w, tr.w) / Math.min(f.w, tr.w);
+      if (d < 1.0 && sizeRatio < 1.6) pairs.push({ i, j, d });
     });
   });
-  // Kısa süreli yanlış tespitleri ele: aynı yüz birkaç kare üst üste kullanıyor görünmeli
-  const next = faces.map((f, i) => {
-    const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
-    const prev = phoneTracks.find((t) => Math.hypot(t.cx - cx, t.cy - cy) < f.w * 0.6);
-    const p = prev ? prev.streak : 0;
-    // Artarken hızlı, düşerken yavaş: telefon bir kare kaçırılınca etiket titremesin
-    return { cx, cy, w: f.w, streak: using[i] ? Math.min(p + 1, 6) : Math.max(0, p - 2) };
+  pairs.sort((a, b) => a.d - b.d);
+  const faceTrack = new Array(faces.length).fill(null);
+  const used = new Set();
+  for (const p of pairs) {
+    if (faceTrack[p.i] || used.has(p.j)) continue;
+    faceTrack[p.i] = alive[p.j];
+    used.add(p.j);
+  }
+  faces.forEach((f, i) => {
+    let tr = faceTrack[i];
+    if (!tr) {
+      tr = { id: nextId++, streak: 0, firstSeen: t,
+             stats: { seen: 0, interest: 0, confusion: 0, phone: 0, looking: 0 } };
+      tracks.push(tr);
+      faceTrack[i] = tr;
+    }
+    tr.cx = f.x + f.w / 2; tr.cy = f.y + f.h / 2; tr.w = f.w; tr.lastSeen = t;
   });
-  phoneTracks = next;
-  return { owner: next.map((t) => t.streak >= PHONE_STREAK), unmatched: 0 };
+  return faceTrack;
+}
+
+// Telefon kullanımı = telefon kişinin elinde/önünde VE kişi ekrana değil telefona bakıyor.
+// Telefon yakında olsa bile kişi ekrana dönükse sayılmaz.
+function usingPhone(f, phones) {
+  const fx = f.x + f.w / 2, fy = f.y + f.h / 2;
+  const pose = headPose(f.kp);
+  const front = frontalness(f.kp);
+  return phones.some((p) => {
+    const px = p.x + p.w / 2, py = p.y + p.h / 2;
+    const dx = (px - fx) / f.w, dy = (py - fy) / f.h;
+    if (Math.abs(dx) > 1.6 || dy < -0.6 || dy > 3.2) return false;   // yakınlık
+    const raised = dy < 1.1 && Math.abs(dx) < 1.0;                    // yüz hizasına kaldırılmış
+    const lookingDown = pose.pitch > 0.78;                             // baş aşağı eğik
+    const turnedToPhone = Math.abs(pose.yaw) > 0.2 && Math.sign(pose.yaw) === Math.sign(dx);
+    return raised || lookingDown || turnedToPhone || front < 0.45;
+  });
 }
 
 async function analyzeFrame() {
+  const t = elapsedSec();
+  const dt = lastAnalysisT ? Math.min(1, t - lastAnalysisT) : 0;
+  lastAnalysisT = t;
   const boxes = detectFaces();
   const phones = detectPhones();
   syncOverlay();
   octx.clearRect(0, 0, overlay.width, overlay.height);
   phones.forEach(drawPhone);
-  const { owner, unmatched } = matchPhones(boxes, phones);
-  const phoneUsers = owner.filter(Boolean).length + unmatched;
+  const faceTrack = assignTracks(boxes, t);
+  // Kısa süreli yanlış tespitleri ele: artarken hızlı, düşerken yavaş
+  const owner = boxes.map((b, i) => {
+    const tr = faceTrack[i];
+    tr.streak = usingPhone(b, phones) ? Math.min(tr.streak + 1, 6) : Math.max(0, tr.streak - 2);
+    return tr.streak >= PHONE_STREAK;
+  });
+  const phoneUsers = owner.filter(Boolean).length;
   $("faceCount").textContent = boxes.length;
   $("phoneCount").textContent = phoneUsers;
   acc.phone.push(phoneUsers);
@@ -332,13 +367,17 @@ async function analyzeFrame() {
     const s = scoreFace(probs[i], front);
     if (owner[i]) s.interest *= 0.15;   // telefonla ilgilenen kişi derse odaklı sayılmaz
     si += s.interest; sc += s.confusion;
-    if (front > 0.5 && !owner[i]) looking++;
+    const isLooking = front > 0.5 && !owner[i];
+    if (isLooking) looking++;
     probs[i].forEach((v, k) => (mean[k] += v / boxes.length));
-    drawBox(b, probs[i], s, owner[i]);
+    // Kişi bazlı birikimler (süre ağırlıklı)
+    const st = faceTrack[i].stats;
+    st.seen += dt; st.interest += s.interest * dt; st.confusion += s.confusion * dt;
+    if (owner[i]) st.phone += dt;
+    if (isLooking) st.looking += dt;
+    drawBox(b, probs[i], s, owner[i], faceTrack[i].id);
   });
-  // Yüzü görünmeyen ama telefonu görünen kişiler ilgiyi 0 olarak etkiler
-  const people = boxes.length + unmatched;
-  acc.interest.push(si / people);
+  acc.interest.push(si / boxes.length);
   acc.confusion.push(sc / boxes.length);
   acc.faces.push(boxes.length);
   acc.looking.push(looking);
@@ -374,7 +413,7 @@ function drawPhone(p) {
   octx.fillText("Telefon", x, y + h + fs + 2);
 }
 
-function drawBox(b, p, s, phone) {
+function drawBox(b, p, s, phone, id) {
   // video object-fit: contain dönüşümü
   const W = video.videoWidth, H = video.videoHeight;
   const sc = Math.min(overlay.width / W, overlay.height / H);
@@ -387,7 +426,7 @@ function drawBox(b, p, s, phone) {
   const top = p.indexOf(Math.max(...p));
   const fs = Math.max(12, Math.min(22, w / 5));
   octx.font = `700 ${fs}px "Atkinson Hyperlegible", sans-serif`;
-  const label = phone ? "Telefonda" : `${EMO[top]} ${Math.round(p[top] * 100)}%`;
+  const label = `Öğrenci ${id} · ` + (phone ? "Telefonda" : `${EMO[top]} ${Math.round(p[top] * 100)}%`);
   const tw = octx.measureText(label).width + 10;
   octx.fillStyle = confused ? COLORS.red : COLORS.ink;
   octx.fillRect(x, y - fs - 8, tw, fs + 8);
@@ -585,9 +624,33 @@ function buildReport() {
       <td>${Math.round(s.peak.confusion)} <small>(${fmtTime(s.peak.t)})</small></td>
       <td>${s.phoneSec ? fmtTime(s.phoneSec) : "–"}</td>
     </tr>`).join("");
+  const ppl = peopleStats();
+  $("peopleTable").innerHTML = ppl.length ? ppl.map((p) => `
+    <tr><td>Öğrenci ${p.id}</td><td>${fmtTime(p.seen)}</td><td>${Math.round(p.interest)}</td>
+    <td>${Math.round(p.confusion)}</td><td>%${Math.round(p.looking)}</td><td>${p.phone >= 1 ? fmtTime(p.phone) : "–"}</td></tr>`).join("")
+    : `<tr><td colspan="6">En az 5 saniye görülen kişi yok.</td></tr>`;
   $("report").hidden = false;
   $("report").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
+
+// Kişi bazlı özet: 5 saniyeden kısa görünen izler (yanlış tespit, geçen biri) elenir
+function peopleStats() {
+  return tracks.filter((tr) => tr.stats.seen >= 5).map((tr) => ({
+    id: tr.id,
+    seen: tr.stats.seen,
+    interest: (tr.stats.interest / tr.stats.seen) * 100,
+    confusion: (tr.stats.confusion / tr.stats.seen) * 100,
+    looking: (tr.stats.looking / tr.stats.seen) * 100,
+    phone: tr.stats.phone,
+  }));
+}
+
+$("peopleBtn").addEventListener("click", () => {
+  const wrap = $("peopleWrap"), btn = $("peopleBtn");
+  wrap.hidden = !wrap.hidden;
+  btn.setAttribute("aria-expanded", String(!wrap.hidden));
+  btn.textContent = wrap.hidden ? "Tabloyu göster" : "Tabloyu gizle";
+});
 
 $("csvBtn").addEventListener("click", () => {
   const rows = [["saniye", "konu", "ilgi", "kafa_karisikligi", "yuz_sayisi", "ekrana_bakan", "telefonda"]]
@@ -595,7 +658,7 @@ $("csvBtn").addEventListener("click", () => {
   download("dersnabzi_oturum.csv", "﻿" + rows.map((r) => r.join(",")).join("\n"), "text/csv");
 });
 $("jsonBtn").addEventListener("click", () => {
-  download("dersnabzi_oturum.json", JSON.stringify({ topics: topicStats(), notes, samples }, null, 1), "application/json");
+  download("dersnabzi_oturum.json", JSON.stringify({ topics: topicStats(), people: peopleStats(), notes, samples }, null, 1), "application/json");
 });
 function download(name, content, type) {
   const a = document.createElement("a");

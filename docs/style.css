@@ -126,6 +126,11 @@ th { font-size: .88rem; color: var(--graphite-soft); font-weight: 700; }
 tr.worst td { background: var(--redpen-soft); }
 tr.worst td:first-child { box-shadow: inset 3px 0 0 var(--redpen); }
 
+.people { margin-top: 28px; }
+.people-head { display: flex; gap: 16px; align-items: center; }
+.people-head h3 { font-size: 1.15rem; }
+.people-note { color: var(--graphite-soft); font-size: .92rem; max-width: 70ch; margin: 6px 0 12px; }
+
 /* --- Model hakkında --- */
 .about details { border-top: 1px solid var(--grid-strong); padding-top: 14px; }
 .about summary { cursor: pointer; font-family: var(--f-display); font-weight: 600; font-size: 1.15rem; }
