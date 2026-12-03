@@ -1,6 +1,6 @@
 // DersNabzı — tarayıcıda gerçek zamanlı ilgi / kafa karışıklığı ölçümü
 import { FaceDetector, ObjectDetector, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
-import { buildReportHTML } from "./report.js";
+import { buildReportHTML } from "./report.js?v=9";
 
 const EMO = ["Kızgın", "İğrenme", "Korku", "Mutlu", "Üzgün", "Şaşkın", "Nötr"];
 const [ANG, DIS, FEA, HAP, SAD, SUR, NEU] = [0, 1, 2, 3, 4, 5, 6];
