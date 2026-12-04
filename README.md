@@ -155,6 +155,23 @@ Aynı model `--robust` seçeneğiyle, yani gürültü, bulanıklık ve düşük 
 
 Bu bir ödünleşim. Dayanıklı model temiz görüntüde yaklaşık 2 puan kaybediyor (makro F1 0.665), ama gürültüde 30 puan, düşük çözünürlükte 18 puan, bulanıklıkta 9 puan kazanıyor. Sitede şimdilik temiz test doğruluğu daha yüksek olan standart model kullanılıyor. Kalitesiz kameralar ve online dersteki küçük yüz kutuları için dayanıklı model daha uygun bir seçenek olabilir. Bunu gerçek sınıf kayıtlarıyla doğrulamak bir sonraki adım.
 
+### Ablasyon: her tekniğin katkısı
+
+Her teknik tek tek kapatılarak aynı ayarlarla, orijinal FER2013 etiketleri ve **10 epoch** ile yeniden eğitildi (`ablation/`, her deneyin tüm metrikleri ve eğitim geçmişi `ablation_details.json` içinde). Kısa eğitim, dört deneyi bir gecede çalıştırabilmek için seçildi.
+
+| Deney | Test doğruluğu | Makro F1 | İğrenme F1 | Eğitim − doğrulama farkı (10. epoch) |
+|---|---|---|---|---|
+| Tam model | %61,2 | %55,7 | %42,1 | -0,5 puan |
+| Veri artırma yok | %64,0 | %59,8 | %52,7 | +5,7 puan |
+| Sınıf ağırlığı yok | %63,3 | %51,8 | %0,0 | -0,3 puan |
+| Etiket yumuşatma yok | %59,6 | %53,1 | %40,8 | -0,8 puan |
+
+![Ablasyon](ablation/ablation.png)
+
+- **Sınıf ağırlıkları:** kapatılınca toplam doğruluk biraz artıyor, ama model en az örnekli "iğrenme" sınıfını hiç tahmin etmiyor (F1 = 0) ve makro F1 3,9 puan düşüyor. Dengesiz veride bu tekniğin işe yaradığını açıkça gösteriyor.
+- **Etiket yumuşatma:** kapatılınca doğruluk 1,6, makro F1 2,6 puan düşüyor.
+- **Veri artırma:** 10 epoch'luk kısa eğitimde artırmasız model daha yüksek skor alıyor. Ama eğitim doğruluğu doğrulamanın 5,7 puan üstüne çıkmış, yani ezberlemeye başlamış. Artırmalı modelde bu fark sıfıra yakın, model hâlâ öğreniyor. Artırma yakınsamayı yavaşlatıyor ama aşırı öğrenmeyi engelliyor. Tam 35 epoch'luk eğitimde artırmalı model %69,5'e ulaştı. Artırmasız modelin uzun eğitimde nasıl davrandığını ölçmek bir sonraki adım.
+
 ### İlgi ve kafa karışıklığı skorları
 
 Model 7 temel duygu tahmin eder. Panel bunları iki eğitimsel göstergeye çevirir (`docs/app.js` → `scoreFace`):
@@ -223,6 +240,7 @@ Ek seçenekler: `--robust` (gürültü/bulanıklık/düşük çözünürlük art
 ├── results_ferplus/      # yayındaki model: metrikler, grafikler, Grad-CAM, dayanıklılık
 ├── results_ferplus_robust/ # dayanıklı eğitim deneyi ve karşılaştırma
 ├── results/              # ilk model (FER2013 etiketleri), karşılaştırma için
+├── ablation/             # ablasyon deneyleri (metrikler, eğitim geçmişleri, grafik)
 └── docs/                 # statik uygulama (GitHub Pages)
     ├── index.html
     ├── style.css
