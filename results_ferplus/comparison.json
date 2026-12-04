@@ -1,0 +1,10 @@
+{
+ "fer2013_model": {
+  "ferplus_test_acc": 0.6916737709576585,
+  "ferplus_test_macro_f1": 0.6004195198576882
+ },
+ "ferplus_model": {
+  "ferplus_test_acc": 0.8272236430804206,
+  "ferplus_test_macro_f1": 0.7221651988491741
+ }
+}
