@@ -43,7 +43,7 @@ for i in range(7):
 ax.set_xticks(range(7), EMO_TR, rotation=40, ha="right")
 ax.set_yticks(range(7), EMO_TR)
 ax.set(xlabel="Tahmin", ylabel="Gerçek",
-       title=f"Karışıklık matrisi (%, test)  doğruluk {m['test_accuracy'] * 100:.1f}%")
+       title=f"Karışıklık matrisi (%, test)  doğruluk %{m['test_accuracy'] * 100:.1f}".replace(".", ","))
 ax.spines[:].set_visible(False)
 fig.tight_layout()
 fig.savefig(res / "confusion_matrix.png", dpi=160)
