@@ -135,6 +135,26 @@ Gerçek kamera koşullarını taklit eden bozulmalarda test doğruluğu (TTA yok
 
 Karanlık, düşük kontrast ve 20° baş eğikliği doğruluğu çok az etkiliyor. Sensör gürültüsü ve çok düşük çözünürlük (uzaktaki yüzler) ise en büyük zayıflık. Bu yüzden eğitim koduna `--robust` seçeneği ekledik: gürültü, bulanıklık ve düşük çözünürlük artırmaları.
 
+### Dayanıklı eğitim deneyi
+
+Aynı model `--robust` seçeneğiyle, yani gürültü, bulanıklık ve düşük çözünürlük artırmalarıyla yeniden eğitildi (30 epoch, `results_ferplus_robust/`). İki model aynı FER+ test setinde karşılaştırıldı:
+
+| Koşul | Standart artırma (yayındaki) | Dayanıklı artırma | Fark |
+|---|---|---|---|
+| Temiz | %82,2 | %80,1 | -2,2 |
+| Karanlık (×0,4) | %79,9 | %77,1 | -2,8 |
+| Aşırı ışık | %68,4 | %69,7 | +1,2 |
+| Düşük kontrast | %80,3 | %78,3 | -2,0 |
+| Bulanık | %69,0 | %77,8 | +8,8 |
+| Gürültü (σ=0,08) | %46,1 | %75,9 | +29,8 |
+| Düşük çözünürlük (16 px) | %54,6 | %72,3 | +17,7 |
+| Döndürme 20° | %79,0 | %75,8 | -3,2 |
+| Ağız kapalı (maske) | %58,1 | %58,0 | -0,1 |
+
+![Dayanıklı eğitimin etkisi](results_ferplus_robust/robustness_comparison.png)
+
+Bu bir ödünleşim. Dayanıklı model temiz görüntüde yaklaşık 2 puan kaybediyor (makro F1 0.665), ama gürültüde 30 puan, düşük çözünürlükte 18 puan, bulanıklıkta 9 puan kazanıyor. Sitede şimdilik temiz test doğruluğu daha yüksek olan standart model kullanılıyor. Kalitesiz kameralar ve online dersteki küçük yüz kutuları için dayanıklı model daha uygun bir seçenek olabilir. Bunu gerçek sınıf kayıtlarıyla doğrulamak bir sonraki adım.
+
 ### İlgi ve kafa karışıklığı skorları
 
 Model 7 temel duygu tahmin eder. Panel bunları iki eğitimsel göstergeye çevirir (`docs/app.js` → `scoreFace`):
@@ -201,6 +221,7 @@ Ek seçenekler: `--robust` (gürültü/bulanıklık/düşük çözünürlük art
 │   ├── analysis.py       # Grad-CAM ve dayanıklılık testi
 │   └── compare_robustness.py, ablation_plot.py  # karşılaştırma grafikleri
 ├── results_ferplus/      # yayındaki model: metrikler, grafikler, Grad-CAM, dayanıklılık
+├── results_ferplus_robust/ # dayanıklı eğitim deneyi ve karşılaştırma
 ├── results/              # ilk model (FER2013 etiketleri), karşılaştırma için
 └── docs/                 # statik uygulama (GitHub Pages)
     ├── index.html
