@@ -1,0 +1,26 @@
+[
+ {
+  "deney": "Tam model",
+  "dogruluk": 0.6118696015603232,
+  "makro_f1": 0.556882625447115,
+  "igrenme_f1": 0.42105263157894735
+ },
+ {
+  "deney": "Veri artırma yok",
+  "dogruluk": 0.6397325160211759,
+  "makro_f1": 0.5984970630450742,
+  "igrenme_f1": 0.5271317829457365
+ },
+ {
+  "deney": "Sınıf ağırlığı yok",
+  "dogruluk": 0.6333240456951797,
+  "makro_f1": 0.5175723780678182,
+  "igrenme_f1": 0.0
+ },
+ {
+  "deney": "Etiket yumuşatma yok",
+  "dogruluk": 0.5959877403176372,
+  "makro_f1": 0.5307726755369102,
+  "igrenme_f1": 0.40789473684210525
+ }
+]
