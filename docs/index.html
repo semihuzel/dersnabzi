@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Caveat:wght@500;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <header class="top">
@@ -119,7 +119,7 @@
           <ol>
             <li>MediaPipe yüz dedektörü her karedeki yüzleri ve 6 yüz noktasını bulur. Ayrıca COCO üzerinde eğitilmiş bir nesne dedektörü (EfficientDet-Lite0) kadrajdaki telefonları bulur ve her telefonu en yakındaki kişiyle eşleştirir.</li>
             <li>Her yüz kırpılır, 48×48 gri tonlu görüntüye çevrilir.</li>
-            <li>Kendi eğittiğimiz CNN (FER2013, 7 duygu) olasılıkları üretir. Model ONNX Runtime Web ile tarayıcıda çalışır.</li>
+            <li>Kendi eğittiğimiz CNN (FER2013 görüntüleri, FER+ etiketleri, 7 duygu) olasılıkları üretir. Model ONNX Runtime Web ile tarayıcıda çalışır.</li>
             <li>Duygu olasılıkları ve baş yönü ilgi ile kafa karışıklığı skorlarına dönüştürülür, sonra zamanda yumuşatılır.</li>
           </ol>
           <h3>Skorlar</h3>
@@ -128,7 +128,7 @@
           <p class="note">Bunlar bireyleri yargılamak için değil, dersin hangi anında sınıfın koptuğunu görmek için tasarlanmış toplu göstergelerdir.</p>
         </div>
         <div>
-          <h3>Test sonuçları <small>(FER2013 privateTest, 3.589 görüntü)</small></h3>
+          <h3>Test sonuçları <small>(FER+ etiketli test seti, 3.519 görüntü)</small></h3>
           <dl class="metrics" id="metricsBox"><div><dt>Doğruluk</dt><dd>–</dd></div></dl>
           <canvas id="cmCanvas" width="380" height="380" aria-label="Karışıklık matrisi"></canvas>
         </div>
@@ -142,6 +142,6 @@
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>

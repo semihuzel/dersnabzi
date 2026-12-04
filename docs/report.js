@@ -181,7 +181,7 @@ ${d.people ? `<div class="avoid">
 </div>` : ""}
 
 <div class="foot">
-  <b>Yöntem.</b> Yüzler MediaPipe BlazeFace ile, telefonlar EfficientDet-Lite0 ile bulunur. Her yüzün ifadesi, FER2013 üzerinde eğitilmiş DersNabzı CNN modeliyle 7 duyguya ayrılır (test doğruluğu ${d.accuracy ? "%" + (d.accuracy * 100).toFixed(1).replace(".", ",") : "–"}).
+  <b>Yöntem.</b> Yüzler MediaPipe BlazeFace ile, telefonlar EfficientDet-Lite0 ile bulunur. Her yüzün ifadesi, FER2013 görüntüleri ve FER+ etiketleriyle eğitilmiş DersNabzı CNN modeliyle 7 duyguya ayrılır (test doğruluğu ${d.accuracy ? "%" + (d.accuracy * 100).toFixed(1).replace(".", ",") : "–"}).
   İlgi = ekrana dönüklük × ifade katsayısı, telefona bakan kişide %85 düşürülür. Kafa karışıklığı = kaş çatma ve gerginlikle ilişkili duyguların ağırlıklı toplamı. Bu ağırlıklar sezgiseldir, skorlar sınıfın genel eğilimini gösteren göstergelerdir; tek başına karar vermek için kullanılmamalıdır.
   <br><b>Gizlilik.</b> Tüm işlem tarayıcıda yapılmıştır; görüntü hiçbir sunucuya gönderilmemiş ve kaydedilmemiştir. · semihuzel.github.io/dersnabzi
 </div>

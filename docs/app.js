@@ -1,7 +1,7 @@
 // DersNabzı — tarayıcıda gerçek zamanlı ilgi / kafa karışıklığı ölçümü
 import { FaceDetector, ObjectDetector, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
-import { buildReportHTML } from "./report.js?v=10";
-import { openMini, closeMini, updateMini, miniSupported, miniOpen } from "./mini.js?v=10";
+import { buildReportHTML } from "./report.js?v=11";
+import { openMini, closeMini, updateMini, miniSupported, miniOpen } from "./mini.js?v=11";
 
 const EMO = ["Kızgın", "İğrenme", "Korku", "Mutlu", "Üzgün", "Şaşkın", "Nötr"];
 const [ANG, DIS, FEA, HAP, SAD, SUR, NEU] = [0, 1, 2, 3, 4, 5, 6];
@@ -53,7 +53,7 @@ async function init() {
       });
     } catch (e) { console.warn("Telefon dedektörü yüklenemedi", e); }
     ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
-    session = await ort.InferenceSession.create("model/derscan_emotion.onnx", { executionProviders: ["wasm"] });
+    session = await ort.InferenceSession.create("model/derscan_emotion.onnx?v=11", { executionProviders: ["wasm"] });
     startBtn.disabled = false;
     startBtn.textContent = "Başlat";
   } catch (e) {
@@ -772,7 +772,7 @@ function download(name, content, type) {
 // ---------- Model metrikleri ----------
 async function loadMetrics() {
   try {
-    const m = await fetch("model/metrics.json").then((r) => r.json());
+    const m = await fetch("model/metrics.json?v=11").then((r) => r.json());
     modelAcc = m.test_accuracy;
     $("metricsBox").innerHTML = `
       <div><dt>Doğruluk</dt><dd>${(m.test_accuracy * 100).toFixed(1)}%</dd></div>
