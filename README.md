@@ -4,7 +4,7 @@
 
 🔗 **Canlı demo:** https://semihuzel.github.io/dersnabzi/
 
-![Eğitim eğrileri](results/training_curves.png)
+![Eğitim eğrileri](results_ferplus/training_curves.png)
 
 ## Neden?
 
@@ -51,47 +51,89 @@ DersNabzı CNN (ONNX, tarayıcıda)  │
 | Parametre | 1.206.439 |
 | Girdi | 48×48 gri tonlu yüz |
 | Çıktı | 7 duygu: kızgın, iğrenme, korku, mutlu, üzgün, şaşkın, nötr |
-| Eğitim | AdamW, OneCycle LR (maks. 3e-3), 35 epoch, batch 128, etiket yumuşatma 0.1, dengesizlik için karekök ters frekans sınıf ağırlıkları |
+| Eğitim | FER+ yumuşak etiketleri, AdamW, OneCycle LR (maks. 3e-3), 35 epoch, batch 128, etiket yumuşatma 0.1, dengesizlik için karekök ters frekans sınıf ağırlıkları |
 | Veri artırma | yatay çevirme, ±12° döndürme, ±%10 ölçek ve kaydırma, parlaklık/kontrast |
 | Tarayıcı modeli | ONNX, dinamik int8 nicemleme: 4,8 MB → 1,2 MB, ONNX Runtime Web (WASM) |
 
 ### Veri
 
-[FER2013](https://www.kaggle.com/c/challenges-in-representation-learning-facial-expression-recognition-challenge): 35.887 adet 48×48 gri tonlu yüz görüntüsü, 7 duygu sınıfı. Resmi ayrım kullanıldı:
+Görüntüler [FER2013](https://www.kaggle.com/c/challenges-in-representation-learning-facial-expression-recognition-challenge) veri setinden geliyor: 35.887 adet 48×48 gri tonlu yüz, 7 duygu sınıfı. Etiketler için Microsoft'un [FER+](https://github.com/microsoft/FERPlus) yeniden etiketlemesini kullandık. FER+'ta her görüntü 10 kişi tarafından etiketlendi. Orijinal FER2013 etiketleri tek kişiden geliyor ve gürültülü olduğu biliniyor.
+
+- Oylar 7 sınıflık bir olasılık dağılımına çevrildi ve model bu **yumuşak etiketlerle** eğitildi. Örneğin bir görüntü %60 üzgün, %40 nötr olabilir.
+- Çoğunluk oyu "bilinmiyor", "yüz değil" ya da "küçümseme" (modelimizde yok) olan görüntüler çıkarıldı (`training/prepare_ferplus.py`).
+- Resmi bölümler korundu:
 
 | Bölüm | Görüntü | Kullanım |
 |---|---|---|
-| Training | 28.709 | eğitim |
-| PublicTest | 3.589 | doğrulama (en iyi epoch seçimi) |
-| PrivateTest | 3.589 | **test** (sadece en sonda bir kez) |
+| Training | 28.224 | eğitim |
+| PublicTest | 3.529 | doğrulama (en iyi epoch seçimi) |
+| PrivateTest | 3.519 | **test** (sadece en sonda bir kez) |
 
-Sınıflar dengesiz: "iğrenme" sınıfında yalnızca 436 eğitim örneği var, "mutlu" sınıfında 7.215. Bu yüzden ağırlıklı kayıp ve makro F1 raporlandı.
+Sınıflar dengesiz: "iğrenme" sınıfında yalnızca 236 eğitim örneği var, "nötr" sınıfında 9.468. Bu yüzden ağırlıklı kayıp kullanıldı ve makro F1 raporlandı.
 
-### Sonuçlar (PrivateTest, 3.589 görüntü)
+### Sonuçlar (FER+ test seti, 3.519 görüntü)
 
 | Metrik | Değer |
 |---|---|
-| Doğruluk | **%69,5 (yatay çevirme TTA ile)** |
-| Makro F1 | 0.675 |
-| Ağırlıklı F1 | 0.691 |
-| Tarayıcıdaki int8 model (TTA yok) | %69,4 |
+| Doğruluk | **%82,7** (yatay çevirme TTA ile) |
+| Makro F1 | 0.722 |
+| Ağırlıklı F1 | 0.824 |
+| Tarayıcıdaki int8 model (TTA yok) | %82,4 |
 
-Karşılaştırma için: FER2013 üzerinde insan doğruluğu yaklaşık %65 ± 5 olarak raporlanmıştır (Goodfellow ve ark., 2013).
+**İlk modelimizle karşılaştırma.** İlk sürümü orijinal FER2013 etiketleriyle eğitmiştik. O model FER2013 testinde %69,5 doğruluk alıyordu (`results/`). İki modeli **aynı FER+ test etiketleriyle** ölçtüğümüzde:
+
+| Model | Doğruluk | Makro F1 |
+|---|---|---|
+| FER2013 etiketleriyle eğitilen ilk model | %69,2 | 0.600 |
+| **FER+ yumuşak etiketleriyle eğitilen model (yayında)** | **%82,7** | **0.722** |
+
+Yeni model orijinal (gürültülü) FER2013 etiketleriyle ölçüldüğünde %61,4 alıyor. İki etiket kümesi bazı görüntülerde farklı duygu söylediği için bu beklenen bir durum.
 
 | Sınıf | Kesinlik | Duyarlılık | F1 | Örnek |
 |---|---|---|---|---|
-| Kızgın | 0.635 | 0.633 | 0.634 | 491 |
-| İğrenme | 0.627 | 0.764 | 0.689 | 55 |
-| Korku | 0.573 | 0.396 | 0.468 | 528 |
-| Mutlu | 0.919 | 0.885 | 0.902 | 879 |
-| Üzgün | 0.561 | 0.571 | 0.566 | 594 |
-| Şaşkın | 0.747 | 0.803 | 0.774 | 416 |
-| Nötr | 0.628 | 0.772 | 0.692 | 626 |
+| Kızgın | 0.823 | 0.788 | 0.805 | 359 |
+| İğrenme | 0.526 | 0.357 | 0.426 | 28 |
+| Korku | 0.684 | 0.448 | 0.542 | 116 |
+| Mutlu | 0.941 | 0.922 | 0.931 | 933 |
+| Üzgün | 0.691 | 0.644 | 0.667 | 480 |
+| Şaşkın | 0.827 | 0.865 | 0.845 | 430 |
+| Nötr | 0.808 | 0.874 | 0.839 | 1173 |
 
 <p>
-<img src="results/confusion_matrix.png" width="49%">
-<img src="results/per_class_f1.png" width="49%">
+<img src="results_ferplus/confusion_matrix.png" width="49%">
+<img src="results_ferplus/per_class_f1.png" width="49%">
 </p>
+
+**Zayıf noktalar:** "iğrenme" (testte yalnızca 28 örnek) çoğunlukla kızgın, "korku" ise şaşkın ya da üzgün sanılıyor. Bu iki sınıf, FER+ etiketlerinde de en az örneği olan sınıflar.
+
+### Model nereye bakıyor? (Grad-CAM)
+
+Grad-CAM, modelin son evrişim katmanında kararını en çok etkileyen bölgeleri gösterir (`training/analysis.py`).
+
+![Grad-CAM örnekleri](results_ferplus/gradcam_examples.png)
+![Sınıf başına ortalama Grad-CAM](results_ferplus/gradcam_class_average.png)
+
+Model kararlarını ağırlıkla ağız ve burun çevresinden veriyor. Kızgın ve üzgün sınıflarında kaş ve göz bölgesi de belirgin. Arka plana ya da saçlara bakmıyor. Yani yüz ifadesine özgü bölgeleri öğrenmiş.
+
+### Dayanıklılık testi
+
+Gerçek kamera koşullarını taklit eden bozulmalarda test doğruluğu (TTA yok):
+
+| Bozulma | İlk model (FER2013) | Yayındaki model (FER+) |
+|---|---|---|
+| Temiz | %69,6 | %82,2 |
+| Karanlık (×0,4) | %66,4 | %79,9 |
+| Aşırı ışık | %54,0 | %68,4 |
+| Düşük kontrast | %67,1 | %80,3 |
+| Bulanık | %53,7 | %69,0 |
+| Gürültü (σ=0,08) | %29,3 | %46,7 |
+| Düşük çözünürlük (16 px) | %37,8 | %54,6 |
+| Döndürme 20° | %65,1 | %79,0 |
+| Ağız kapalı (maske) | %48,8 | %58,1 |
+
+![Dayanıklılık](results_ferplus/robustness.png)
+
+Karanlık, düşük kontrast ve 20° baş eğikliği doğruluğu çok az etkiliyor. Sensör gürültüsü ve çok düşük çözünürlük (uzaktaki yüzler) ise en büyük zayıflık. Bu yüzden eğitim koduna `--robust` seçeneği ekledik: gürültü, bulanıklık ve düşük çözünürlük artırmaları.
 
 ### İlgi ve kafa karışıklığı skorları
 
@@ -121,25 +163,30 @@ Kamera erişimi için sayfanın `https` ya da `localhost` üzerinden açılması
 ```bash
 pip install -r requirements.txt
 
-# 1) FER2013 parquet dosyalarını indirin (train / publicTest / privateTest)
+# 1) FER2013 görüntüleri (train / publicTest / privateTest parquet)
 #    https://huggingface.co/datasets/Aaryan333/fer2013_train_publicTest_privateTest
 python training/prepare_data.py <parquet_klasoru> data/fer2013.npz
 
-# 2) Eğitim + test + ONNX dışa aktarma
+# 2) FER+ etiketleri ile birleştir (yumuşak etiketler)
+git clone https://github.com/microsoft/FERPlus
 cd training
-python train.py --data ../data/fer2013.npz --out ../results --epochs 35
+python prepare_ferplus.py ../data/fer2013.npz ../FERPlus/fer2013new.csv ../data/ferplus.npz
 
-# 3) Tarayıcı için int8 ONNX + doğruluk kontrolü
-python export.py --ckpt ../results/best.pt --out ../results
+# 3) Eğitim + test + ONNX dışa aktarma (kesilirse aynı komutla kaldığı yerden devam eder)
+python train.py --data ../data/ferplus.npz --soft --epochs 35 --out ../results_ferplus
 
-# 4) Grafikler
-python plots.py ../results
+# 4) Tarayıcı için int8 ONNX + doğruluk kontrolü
+python export.py --ckpt ../results_ferplus/best.pt --data ../data/ferplus.npz --out ../results_ferplus
 
-# 5) Modeli web uygulamasına kopyalayın
-cp ../results/derscan_emotion.onnx ../results/metrics.json ../docs/model/
+# 5) Grafikler, Grad-CAM ve dayanıklılık testi
+python plots.py ../results_ferplus
+python analysis.py --ckpt ../results_ferplus/best.pt --data ../data/ferplus.npz --out ../results_ferplus
+
+# 6) Modeli web uygulamasına kopyalayın
+cp ../results_ferplus/derscan_emotion.onnx ../docs/model/
 ```
 
-CPU'da (2 çekirdek) eğitim yaklaşık 75 dakika sürer.
+Ek seçenekler: `--robust` (gürültü/bulanıklık/düşük çözünürlük artırması), `--no-aug`, `--no-weights`, `--no-ls` (ablasyon deneyleri için). CPU'da (2 çekirdek) bir eğitim yaklaşık 80 dakika sürer.
 
 ## Proje yapısı
 
@@ -148,9 +195,13 @@ CPU'da (2 çekirdek) eğitim yaklaşık 75 dakika sürer.
 │   ├── prepare_data.py   # parquet → numpy, resmi bölümler
 │   ├── model.py          # CNN mimarisi + ONNX sarmalayıcı
 │   ├── train.py          # eğitim, test metrikleri, ONNX dışa aktarma
+│   ├── prepare_ferplus.py # FER+ oylarını yumuşak etiketlere çevirir
 │   ├── export.py         # int8 nicemleme + ONNX Runtime ile doğrulama
-│   └── plots.py          # eğitim eğrileri, karışıklık matrisi, sınıf F1
-├── results/              # metrics.json, history.json, grafikler, ONNX model
+│   ├── plots.py          # eğitim eğrileri, karışıklık matrisi, sınıf F1
+│   ├── analysis.py       # Grad-CAM ve dayanıklılık testi
+│   └── compare_robustness.py, ablation_plot.py  # karşılaştırma grafikleri
+├── results_ferplus/      # yayındaki model: metrikler, grafikler, Grad-CAM, dayanıklılık
+├── results/              # ilk model (FER2013 etiketleri), karşılaştırma için
 └── docs/                 # statik uygulama (GitHub Pages)
     ├── index.html
     ├── style.css
